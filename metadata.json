@@ -1,0 +1,6 @@
+{
+  "name": "Shahid Ali — Portfolio & Resume",
+  "description": "An editorial portfolio and interactive curriculum vitae builder with project case studies, live resume editing, and print-ready PDF export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

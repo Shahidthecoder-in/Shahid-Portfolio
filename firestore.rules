@@ -1,0 +1,187 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'shahidali7862006@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isBoundedString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() > 0 && val.size() <= maxLen;
+    }
+
+    function isBoundedMapList(listVal, maxLen) {
+      return listVal is list &&
+        listVal.size() <= maxLen &&
+        (listVal.size() == 0 || listVal[0] is map);
+    }
+
+    function isValidProfile(profile) {
+      return profile is map &&
+        profile.keys().hasAll([
+          'name',
+          'role',
+          'location',
+          'availability',
+          'headline',
+          'bio',
+          'email',
+          'phone',
+          'website',
+          'heroImageUrl',
+          'heroImageAlt',
+          'heroImageCaption',
+          'summaryForPrint'
+        ]) &&
+        profile.keys().hasOnly([
+          'name',
+          'role',
+          'location',
+          'availability',
+          'headline',
+          'bio',
+          'email',
+          'phone',
+          'website',
+          'heroImageUrl',
+          'heroImageAlt',
+          'heroImageCaption',
+          'summaryForPrint'
+        ]) &&
+        isNonEmptyString(profile.name, 120) &&
+        isBoundedString(profile.role, 160) &&
+        isBoundedString(profile.location, 120) &&
+        isBoundedString(profile.availability, 120) &&
+        isBoundedString(profile.headline, 240) &&
+        isBoundedString(profile.bio, 1000) &&
+        isBoundedString(profile.email, 254) &&
+        isBoundedString(profile.phone, 60) &&
+        isBoundedString(profile.website, 200) &&
+        isBoundedString(profile.heroImageUrl, 220000) &&
+        isBoundedString(profile.heroImageAlt, 240) &&
+        isBoundedString(profile.heroImageCaption, 240) &&
+        isBoundedString(profile.summaryForPrint, 1500);
+    }
+
+    function isValidPortfolio(data) {
+      return data is map &&
+        data.keys().hasAll([
+          'profile',
+          'socials',
+          'metrics',
+          'projects',
+          'experience',
+          'skillGroups',
+          'education',
+          'certifications',
+          'updatedBy',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'profile',
+          'socials',
+          'metrics',
+          'projects',
+          'experience',
+          'skillGroups',
+          'education',
+          'certifications',
+          'updatedBy',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidProfile(data.profile) &&
+        isBoundedMapList(data.socials, 10) &&
+        isBoundedMapList(data.metrics, 8) &&
+        isBoundedMapList(data.projects, 20) &&
+        isBoundedMapList(data.experience, 20) &&
+        isBoundedMapList(data.skillGroups, 12) &&
+        isBoundedMapList(data.education, 10) &&
+        isBoundedMapList(data.certifications, 15) &&
+        isValidId(data.updatedBy) &&
+        data.updatedBy == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // --- Portfolio Resume Documents ---
+    match /portfolios/{portfolioId} {
+      // Public single-document read so visitors with the shared link see the live portfolio
+      allow get: if isValidId(portfolioId);
+
+      // Disallow collection listing to prevent scraping
+      allow list: if false;
+
+      // Initial publish: auth -> static validation -> admin check
+      allow create: if isSignedIn() &&
+        isValidId(portfolioId) &&
+        isValidPortfolio(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      // Update action: strict validation, immutable createdAt, server updatedAt, action-based keys
+      allow update: if isSignedIn() &&
+        isValidId(portfolioId) &&
+        isValidPortfolio(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'profile',
+          'socials',
+          'metrics',
+          'projects',
+          'experience',
+          'skillGroups',
+          'education',
+          'certifications',
+          'updatedBy',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // --- Trusted Admin Records ---
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && request.auth.uid == adminId;
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+  }
+}

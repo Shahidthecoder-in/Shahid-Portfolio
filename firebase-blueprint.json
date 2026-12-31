@@ -1,0 +1,101 @@
+{
+  "entities": {
+    "Portfolio": {
+      "title": "Portfolio",
+      "description": "Publicly readable portfolio resume document editable only by the verified owner.",
+      "type": "object",
+      "properties": {
+        "profile": {
+          "type": "object",
+          "description": "Primary profile details including name, role, headline, bio, public contact info, and hero image."
+        },
+        "socials": {
+          "type": "array",
+          "description": "Bounded list of up to 10 social profile links."
+        },
+        "metrics": {
+          "type": "array",
+          "description": "Bounded list of up to 8 career highlight metrics."
+        },
+        "projects": {
+          "type": "array",
+          "description": "Bounded list of up to 20 portfolio project case studies."
+        },
+        "experience": {
+          "type": "array",
+          "description": "Bounded list of up to 20 work experience entries."
+        },
+        "skillGroups": {
+          "type": "array",
+          "description": "Bounded list of up to 12 grouped skill disciplines."
+        },
+        "education": {
+          "type": "array",
+          "description": "Bounded list of up to 10 education entries."
+        },
+        "certifications": {
+          "type": "array",
+          "description": "Bounded list of up to 15 certifications."
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the verified owner who last published this document."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server timestamp set on initial creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on every published save."
+        }
+      },
+      "required": [
+        "profile",
+        "socials",
+        "metrics",
+        "projects",
+        "experience",
+        "skillGroups",
+        "education",
+        "certifications",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted admin allowlist document keyed by Firebase Auth UID (read-only self-check; managed server-side/console only).",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 254,
+          "description": "Verified administrator email address."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "admin"],
+          "maxLength": 20,
+          "description": "Role label for the administrator record."
+        }
+      },
+      "required": ["email", "role"]
+    }
+  },
+  "firestore": {
+    "/portfolios/{portfolioId}": {
+      "schema": { "$ref": "#/entities/Portfolio" },
+      "description": "Publicly readable portfolio resume documents (default document ID: main). Only the verified owner may create or update."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted administrator lookup table. Clients may only read their own record and cannot list or mutate."
+    }
+  }
+}
